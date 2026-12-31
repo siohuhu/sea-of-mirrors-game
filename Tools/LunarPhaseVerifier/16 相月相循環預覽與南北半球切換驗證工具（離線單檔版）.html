@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>16 相月相循環預覽與南北半球切換驗證工具（離線單檔版）</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #141923;
+      --card-elevated: #1a2130;
+      --border: #252d3d;
+      --text-main: #e6edf5;
+      --text-sub: #8b9bb4;
+      --moon-accent: #d8e6f8;
+      --stage-accent: #7aa2f7;
+      --stage-1: #60a5fa;
+      --stage-2: #7aa2f7;
+      --stage-3: #d8e6f8;
+      --stage-4: #fbbf24;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 75% 50% at 50% 0%, rgba(122, 162, 247, 0.12), transparent 65%),
+        radial-gradient(1px 1px at 10% 15%, rgba(216, 230, 248, 0.65), transparent),
+        radial-gradient(1.5px 1.5px at 24% 38%, rgba(216, 230, 248, 0.45), transparent),
+        radial-gradient(1px 1px at 41% 12%, rgba(216, 230, 248, 0.55), transparent),
+        radial-gradient(1px 1px at 63% 22%, rgba(216, 230, 248, 0.5), transparent),
+        radial-gradient(1.5px 1.5px at 84% 16%, rgba(216, 230, 248, 0.6), transparent),
+        radial-gradient(1px 1px at 16% 74%, rgba(216, 230, 248, 0.4), transparent),
+        radial-gradient(1.5px 1.5px at 78% 68%, rgba(216, 230, 248, 0.45), transparent),
+        radial-gradient(1px 1px at 92% 84%, rgba(216, 230, 248, 0.5), transparent);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+    }
+
+    /* 頂部控制列 */
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .brand h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    .brand p {
+      margin-top: 4px;
+      font-size: 0.875rem;
+      color: var(--text-sub);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.1s ease;
+    }
+
+    .btn:hover {
+      color: var(--text-main);
+      background: rgba(216, 230, 248, 0.06);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn.is-active {
+      background: var(--stage-accent);
+      color: #0b0e14;
+    }
+
+    .btn-outline {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text-main);
+      border-radius: var(--radius-md);
+      padding: 9px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--stage-accent);
+      background: var(--card-elevated);
+    }
+
+    /* 四階段篩選標籤列 */
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .chip:hover {
+      color: var(--text-main);
+      border-color: rgba(122, 162, 247, 0.55);
+    }
+
+    .chip.is-active {
+      color: var(--text-main);
+      background: var(--card-elevated);
+      border-color: var(--stage-accent);
+      box-shadow: 0 0 0 1px rgba(122, 162, 247, 0.25);
+    }
+
+    .chip-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* 響應式雙欄主版面 */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+
+    /* 左側 SVG 圓環容器 */
+    .ring-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .ring-stage {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .ring-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      user-select: none;
+    }
+
+    .moon-item {
+      cursor: pointer;
+      transition: opacity 0.22s ease;
+    }
+
+    .moon-item:hover .moon-halo {
+      opacity: 1;
+    }
+
+    .moon-item.is-dimmed {
+      opacity: 0.22;
+    }
+
+    .moon-item.is-selected .moon-selected-ring {
+      opacity: 1;
+    }
+
+    .moon-halo {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .moon-selected-ring {
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    /* 右側詳情面板 */
+    .detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-moon {
+      width: 96px;
+      height: 96px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 14px rgba(216, 230, 248, 0.24));
+    }
+
+    .detail-title-group {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stage-pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(122, 162, 247, 0.14);
+      border: 1px solid rgba(122, 162, 247, 0.35);
+      color: var(--moon-accent);
+      margin-bottom: 6px;
+    }
+
+    .detail-title-group h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .detail-title-group .en-sub {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--moon-accent);
+      word-break: break-all;
+    }
+
+    .metric-value.is-file {
+      font-size: 0.86rem;
+      color: #a9c7ff;
+    }
+
+    .light-box {
+      background: rgba(122, 162, 247, 0.08);
+      border: 1px solid rgba(122, 162, 247, 0.25);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+    }
+
+    .light-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--stage-accent);
+      margin-bottom: 5px;
+    }
+
+    .light-box-main {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .light-box-sub {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(122, 162, 247, 0.16);
+      font-size: 0.78rem;
+      color: var(--text-sub);
+    }
+
+    /* 底部滑桿與控制按鈕 */
+    .navigator {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .nav-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-sub);
+    }
+
+    .nav-label strong {
+      font-family: var(--font-mono);
+      color: var(--moon-accent);
+    }
+
+    input[type="range"].slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #60a5fa 0%, #7aa2f7 33%, #d8e6f8 50%, #fbbf24 78%, #60a5fa 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--moon-accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 8px rgba(216, 230, 248, 0.8);
+    }
+
+    input[type="range"].slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--moon-accent);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 8px rgba(216, 230, 248, 0.8);
+    }
+
+    .nav-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      border-color: var(--stage-accent);
+      background: #202a3d;
+    }
+
+    .nav-btn.primary {
+      background: rgba(122, 162, 247, 0.18);
+      border-color: rgba(122, 162, 247, 0.45);
+      color: var(--moon-accent);
+    }
+
+    .nav-btn.primary:hover {
+      background: rgba(122, 162, 247, 0.28);
+    }
+
+    .hint-line {
+      font-size: 0.75rem;
+      color: var(--text-sub);
+      text-align: center;
+    }
+
+    /* 桌機雙欄響應式斷點 */
+    @media (min-width: 920px) {
+      .app {
+        padding: 26px 24px 40px;
+      }
+
+      .topbar {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+
+      .brand h1 {
+        font-size: 1.7rem;
+      }
+
+      .workspace {
+        grid-template-columns: minmax(0, 1.25fr) minmax(340px, 0.9fr);
+        gap: 22px;
+        align-items: stretch;
+      }
+
+      .panel {
+        padding: 22px;
+      }
+
+      .hero-moon {
+        width: 112px;
+        height: 112px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 頂部控制列 -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>16 相月相循環驗證工具（離線版）</h1>
+        <p>零外部依賴單一 HTML 檔 · 朔望月 29.53 天等距 16 相（間隔 22.5°）</p>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="半球切換">
+          <button id="btnNorth" class="btn is-active" type="button">北半球 (Northern)</button>
+          <button id="btnSouth" class="btn" type="button">南半球 (Southern)</button>
+        </div>
+        <button id="btnDir" class="btn btn-outline" type="button" aria-label="切換圓環排列方向">
+          <span id="dirSymbol">↺</span>
+          <span id="dirText">逆時針 (CCW)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 四階段篩選標籤列 -->
+    <nav class="filters" aria-label="四階段篩選">
+      <button id="filterAll" class="chip is-active" type="button">顯示全部 (16)</button>
+      <button class="chip" data-stage="1" type="button">
+        <span class="chip-dot" style="background: var(--stage-1);"></span>
+        第一階段：新月期 [01–04]
+      </button>
+      <button class="chip" data-stage="2" type="button">
+        <span class="chip-dot" style="background: var(--stage-2);"></span>
+        第二階段：上弦期 [05–08]
+      </button>
+      <button class="chip" data-stage="3" type="button">
+        <span class="chip-dot" style="background: var(--stage-3);"></span>
+        第三階段：滿月期 [09–12]
+      </button>
+      <button class="chip" data-stage="4" type="button">
+        <span class="chip-dot" style="background: var(--stage-4);"></span>
+        第四階段：下弦期 [13–16]
+      </button>
+    </nav>
+
+    <!-- 主工作區：左圓環 / 右詳情面板 -->
+    <main class="workspace">
+      <section class="panel ring-panel" aria-label="16 相月相圓環">
+        <div class="ring-stage">
+          <svg id="lunarRingSvg" class="ring-svg" viewBox="0 0 600 600" role="img" aria-label="16 相月相圓環圖"></svg>
+        </div>
+      </section>
+
+      <aside class="panel detail-panel" aria-label="當前選中月相詳情">
+        <div class="detail-header">
+          <div id="heroMoonBox" class="hero-moon"></div>
+          <div class="detail-title-group">
+            <span id="detailStage" class="stage-pill">第一階段：新月期</span>
+            <h2 id="detailName">新月（朔）</h2>
+            <p id="detailEn" class="en-sub">New Moon · Waxing Crescent</p>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">索引 (Index)</div>
+            <div id="detailIdx" class="metric-value">01</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">相位角 (Phase Angle)</div>
+            <div id="detailAngle" class="metric-value">0°</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">約略天數</div>
+            <div id="detailDay" class="metric-value">Day 0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">建議檔名</div>
+            <div id="detailFile" class="metric-value is-file">moon_01_p1.png</div>
+          </div>
+        </div>
+
+        <div class="light-box">
+          <div class="light-box-head">
+            <span id="hemiTitle">當前半球亮面說明（北半球）</span>
+            <span id="hemiCode">NORTHERN</span>
+          </div>
+          <div id="detailLight" class="light-box-main">全暗</div>
+          <div id="detailCompare" class="light-box-sub">對照南半球：全暗</div>
+        </div>
+
+        <div class="navigator">
+          <div class="nav-label">
+            <span>拖曳滑桿瀏覽 (1–16)</span>
+            <strong id="sliderReadout">01 / 16</strong>
+          </div>
+          <input id="phaseSlider" class="slider" type="range" min="1" max="16" step="1" value="1" aria-label="選擇月相 1 至 16" />
+          <div class="nav-buttons">
+            <button id="btnPrev" class="nav-btn" type="button">← 上一相</button>
+            <button id="btnNext" class="nav-btn primary" type="button">下一相 →</button>
+          </div>
+          <div class="hint-line">提示：可使用鍵盤左右方向鍵 (← / →) 切換月相</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STAGE_META = {
+        1: { name: '第一階段：新月期', en: 'New Moon · Waxing Crescent', color: '#60a5fa' },
+        2: { name: '第二階段：上弦期', en: 'First Quarter · Waxing Gibbous', color: '#7aa2f7' },
+        3: { name: '第三階段：滿月期', en: 'Full Moon · Waning Gibbous', color: '#d8e6f8' },
+        4: { name: '第四階段：下弦期', en: 'Last Quarter · Waning Crescent', color: '#fbbf24' }
+      };
+
+      var PHASES = [
+        { idx: '01', stage: 1, angle: 0,     day: 'Day 0',    name: '新月（朔）',   north: '全暗',         south: '全暗',         file: 'moon_01_p1.png' },
+        { idx: '02', stage: 1, angle: 22.5,  day: 'Day 1.8',  name: '極細眉月',     north: '極細右側',     south: '極細左側',     file: 'moon_02_p1.png' },
+        { idx: '03', stage: 1, angle: 45,    day: 'Day 3.7',  name: '眉月',         north: '右側約 1/6',   south: '左側約 1/6',   file: 'moon_03_p1.png' },
+        { idx: '04', stage: 1, angle: 67.5,  day: 'Day 5.5',  name: '盈眉月',       north: '右側約 1/3',   south: '左側約 1/3',   file: 'moon_04_p1.png' },
+
+        { idx: '05', stage: 2, angle: 90,    day: 'Day 7.4',  name: '上弦月',       north: '右半亮',       south: '左半亮',       file: 'moon_05_p2.png' },
+        { idx: '06', stage: 2, angle: 112.5, day: 'Day 9.2',  name: '初盈凸月',     north: '右側約 2/3',   south: '左側約 2/3',   file: 'moon_06_p2.png' },
+        { idx: '07', stage: 2, angle: 135,   day: 'Day 11.1', name: '盈凸月',       north: '右側約 5/6',   south: '左側約 5/6',   file: 'moon_07_p2.png' },
+        { idx: '08', stage: 2, angle: 157.5, day: 'Day 12.9', name: '近滿盈凸月',   north: '僅左側微暗',   south: '僅右側微暗',   file: 'moon_08_p2.png' },
+
+        { idx: '09', stage: 3, angle: 180,   day: 'Day 14.8', name: '滿月（望）',   north: '全亮',         south: '全亮',         file: 'moon_09_p3.png' },
+        { idx: '10', stage: 3, angle: 202.5, day: 'Day 16.6', name: '初虧凸月',     north: '僅右側微暗',   south: '僅左側微暗',   file: 'moon_10_p3.png' },
+        { idx: '11', stage: 3, angle: 225,   day: 'Day 18.5', name: '虧凸月',       north: '左側約 5/6',   south: '右側約 5/6',   file: 'moon_11_p3.png' },
+        { idx: '12', stage: 3, angle: 247.5, day: 'Day 20.3', name: '晚虧凸月',     north: '左側約 2/3',   south: '右側約 2/3',   file: 'moon_12_p3.png' },
+
+        { idx: '13', stage: 4, angle: 270,   day: 'Day 22.1', name: '下弦月',       north: '左半亮',       south: '右半亮',       file: 'moon_13_p4.png' },
+        { idx: '14', stage: 4, angle: 292.5, day: 'Day 24.0', name: '虧眉月',       north: '左側約 1/3',   south: '右側約 1/3',   file: 'moon_14_p4.png' },
+        { idx: '15', stage: 4, angle: 315,   day: 'Day 25.8', name: '殘月',         north: '左側約 1/6',   south: '右側約 1/6',   file: 'moon_15_p4.png' },
+        { idx: '16', stage: 4, angle: 337.5, day: 'Day 27.7', name: '晦前極細殘月', north: '極細左側',     south: '極細右側',     file: 'moon_16_p4.png' }
+      ];
+
+      var state = {
+        selected: 0,         // 0..15
+        hemisphere: 'north', // 'north' | 'south'
+        direction: 'ccw',    // 'ccw' | 'cw'
+        filterStage: null,   // null | 1 | 2 | 3 | 4
+        hoverStage: null     // null | 1 | 2 | 3 | 4
+      };
+
+      var ringSvg = document.getElementById('lunarRingSvg');
+      var heroMoonBox = document.getElementById('heroMoonBox');
+      var btnNorth = document.getElementById('btnNorth');
+      var btnSouth = document.getElementById('btnSouth');
+      var btnDir = document.getElementById('btnDir');
+      var dirSymbol = document.getElementById('dirSymbol');
+      var dirText = document.getElementById('dirText');
+      var filterAll = document.getElementById('filterAll');
+      var stageChips = document.querySelectorAll('.chip[data-stage]');
+      var phaseSlider = document.getElementById('phaseSlider');
+      var btnPrev = document.getElementById('btnPrev');
+      var btnNext = document.getElementById('btnNext');
+
+      /**
+       * 以 SVG path（圓弧 + 橢圓明暗界線）計算真實月相亮面路徑
+       */
+      function buildLitPath(cx, cy, r, angleDeg, hemisphere) {
+        var norm = ((angleDeg % 360) + 360) % 360;
+        if (norm < 0.2 || norm > 359.8) {
+          return '';
+        }
+        if (Math.abs(norm - 180) < 0.2) {
+          return 'M ' + cx + ' ' + (cy - r) +
+                 ' A ' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy + r) +
+                 ' A ' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy - r) + ' Z';
+        }
+        var rad = (norm * Math.PI) / 180;
+        var isWaxing = norm <= 180;
+        var litRight = hemisphere === 'north' ? isWaxing : !isWaxing;
+        var k = Math.cos(rad);
+        var rx = Math.abs(k) * r;
+        var outerSweep = litRight ? 1 : 0;
+        var innerSweep = k > 0 ? (litRight ? 0 : 1) : (litRight ? 1 : 0);
+
+        return 'M ' + cx + ' ' + (cy - r) +
+               ' A ' + r + ' ' + r + ' 0 0 ' + outerSweep + ' ' + cx + ' ' + (cy + r) +
+               ' A ' + rx.toFixed(2) + ' ' + r + ' 0 0 ' + innerSweep + ' ' + cx + ' ' + (cy - r) + ' Z';
+      }
+
+      /**
+       * 產生月海微弱暈染圓點群組（離線純向量質感）
+       */
+      function buildMareMarkup(cx, cy, r) {
+        var s = r / 46;
+        return '' +
+          '<circle cx="' + (cx - 11 * s).toFixed(1) + '" cy="' + (cy - 12 * s).toFixed(1) + '" r="' + (9 * s).toFixed(1) + '" fill="rgba(71,85,105,0.22)" />' +
+          '<circle cx="' + (cx + 4 * s).toFixed(1) + '" cy="' + (cy - 18 * s).toFixed(1) + '" r="' + (7 * s).toFixed(1) + '" fill="rgba(71,85,105,0.18)" />' +
+          '<circle cx="' + (cx + 12 * s).toFixed(1) + '" cy="' + (cy - 4 * s).toFixed(1) + '" r="' + (10 * s).toFixed(1) + '" fill="rgba(71,85,105,0.20)" />' +
+          '<circle cx="' + (cx - 6 * s).toFixed(1) + '" cy="' + (cy + 5 * s).toFixed(1) + '" r="' + (8 * s).toFixed(1) + '" fill="rgba(71,85,105,0.16)" />' +
+          '<circle cx="' + (cx + 9 * s).toFixed(1) + '" cy="' + (cy + 14 * s).toFixed(1) + '" r="' + (6 * s).toFixed(1) + '" fill="rgba(71,85,105,0.14)" />';
+      }
+
+      /**
+       * 繪製大尺寸獨立 SVG 月相（用於右側詳情面板）
+       */
+      function renderHeroMoon(angleDeg) {
+        var litPath = buildLitPath(50, 50, 44, angleDeg, state.hemisphere);
+        var mare = buildMareMarkup(50, 50, 44);
+        heroMoonBox.innerHTML =
+          '<svg viewBox="0 0 100 100" width="100%" height="100%" role="img" aria-label="相位角 ' + angleDeg + ' 度預覽">' +
+            '<defs>' +
+              '<clipPath id="heroClip"><circle cx="50" cy="50" r="44" /></clipPath>' +
+              '<radialGradient id="heroLitGrad" cx="42%" cy="38%" r="65%">' +
+                '<stop offset="0%" stop-color="#f4f8ff" />' +
+                '<stop offset="60%" stop-color="#d8e6f8" />' +
+                '<stop offset="100%" stop-color="#9fb4d1" />' +
+              '</radialGradient>' +
+              '<radialGradient id="heroDarkGrad" cx="50%" cy="50%" r="55%">' +
+                '<stop offset="0%" stop-color="#1b2333" />' +
+                '<stop offset="100%" stop-color="#0d121c" />' +
+              '</radialGradient>' +
+              '<radialGradient id="heroLimb" cx="50%" cy="50%" r="50%">' +
+                '<stop offset="72%" stop-color="rgba(0,0,0,0)" />' +
+                '<stop offset="100%" stop-color="rgba(5,8,14,0.45)" />' +
+              '</radialGradient>' +
+            '</defs>' +
+            '<circle cx="50" cy="50" r="44" fill="url(#heroDarkGrad)" stroke="#334155" stroke-width="1.2" />' +
+            '<g clip-path="url(#heroClip)">' +
+              (litPath ? '<path d="' + litPath + '" fill="url(#heroLitGrad)" />' : '') +
+              (litPath ? '<g style="mix-blend-mode:multiply;">' + mare + '</g>' : '<g opacity="0.28">' + mare + '</g>') +
+              '<circle cx="50" cy="50" r="44" fill="url(#heroLimb)" />' +
+            '</g>' +
+          '</svg>';
+      }
+
+      /**
+       * 渲染整個 16 相 SVG 圓環
+       */
+      function renderRing() {
+        var cx = 300;
+        var cy = 300;
+        var orbitR = 222;
+        var moonR = 26;
+        var labelR = 266;
+        var activeStage = state.hoverStage !== null ? state.hoverStage : state.filterStage;
+        var currentPhase = PHASES[state.selected];
+        var currentStageMeta = STAGE_META[currentPhase.stage];
+        var isCCW = state.direction === 'ccw';
+
+        var defs =
+          '<defs>' +
+            '<radialGradient id="ringLitGrad" cx="42%" cy="38%" r="65%">' +
+              '<stop offset="0%" stop-color="#f4f8ff" />' +
+              '<stop offset="60%" stop-color="#d8e6f8" />' +
+              '<stop offset="100%" stop-color="#9fb4d1" />' +
+            '</radialGradient>' +
+            '<radialGradient id="ringDarkGrad" cx="50%" cy="50%" r="55%">' +
+              '<stop offset="0%" stop-color="#1b2333" />' +
+              '<stop offset="100%" stop-color="#0d121c" />' +
+            '</radialGradient>' +
+            '<radialGradient id="ringLimb" cx="50%" cy="50%" r="50%">' +
+              '<stop offset="72%" stop-color="rgba(0,0,0,0)" />' +
+              '<stop offset="100%" stop-color="rgba(5,8,14,0.42)" />' +
+            '</radialGradient>';
+
+        var nodesHtml = '';
+        for (var i = 0; i < PHASES.length; i++) {
+          var p = PHASES[i];
+          var deg = isCCW ? (90 - i * 22.5) : (90 + i * 22.5);
+          var rad = (deg * Math.PI) / 180;
+          var x = cx + orbitR * Math.cos(rad);
+          var y = cy + orbitR * Math.sin(rad);
+          var lx = cx + labelR * Math.cos(rad);
+          var ly = cy + labelR * Math.sin(rad);
+          var stColor = STAGE_META[p.stage].color;
+          var isSelected = i === state.selected;
+          var isDimmed = activeStage !== null && p.stage !== activeStage;
+
+          var clipId = 'mc-' + i;
+          defs += '<clipPath id="' + clipId + '"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + moonR + '" /></clipPath>';
+
+          var litPath = buildLitPath(x, y, moonR, p.angle, state.hemisphere);
+          var mare = buildMareMarkup(x, y, moonR);
+
+          nodesHtml +=
+            '<g class="moon-item' + (isSelected ? ' is-selected' : '') + (isDimmed ? ' is-dimmed' : '') + '" data-index="' + i + '" role="button" tabindex="0" aria-label="' + p.idx + ' ' + p.name + '">' +
+              '<circle class="moon-halo" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (moonR + 8) + '" fill="rgba(122,162,247,0.14)" stroke="' + stColor + '" stroke-width="1" />' +
+              '<circle class="moon-selected-ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (moonR + 6) + '" fill="none" stroke="' + stColor + '" stroke-width="2.5" />' +
+              '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + moonR + '" fill="url(#ringDarkGrad)" stroke="#334155" stroke-width="1" />' +
+              '<g clip-path="url(#' + clipId + ')">' +
+                (litPath ? '<path d="' + litPath + '" fill="url(#ringLitGrad)" />' : '') +
+                (litPath ? '<g style="mix-blend-mode:multiply;">' + mare + '</g>' : '<g opacity="0.25">' + mare + '</g>') +
+                '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + moonR + '" fill="url(#ringLimb)" />' +
+              '</g>' +
+              '<text x="' + lx.toFixed(1) + '" y="' + (ly + 4).toFixed(1) + '" text-anchor="middle" font-family="' + 'ui-monospace, SFMono-Regular, Menlo, monospace' + '" font-size="12" font-weight="' + (isSelected ? '700' : '500') + '" fill="' + (isSelected ? stColor : '#8b9bb4') + '">' + p.idx + '</text>' +
+            '</g>';
+        }
+        defs += '</defs>';
+
+        // 軌道底圈與四象限文字
+        var rightLabel = isCCW ? '05 上弦 (90°)' : '13 下弦 (270°)';
+        var leftLabel = isCCW ? '13 下弦 (270°)' : '05 上弦 (90°)';
+        var dirBanner = isCCW ? '↺ 逆時針循環 (CCW)' : '↻ 順時針循環 (CW)';
+        var hemiBanner = state.hemisphere === 'north' ? '北半球視角' : '南半球視角';
+
+        var guideHtml =
+          '<circle cx="' + cx + '" cy="' + cy + '" r="' + orbitR + '" fill="none" stroke="#252d3d" stroke-width="1.2" stroke-dasharray="4 6" />' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="142" fill="rgba(11,14,20,0.45)" stroke="#252d3d" stroke-width="1" />' +
+          '<text x="300" y="18" text-anchor="middle" font-size="11.5" font-weight="600" fill="#d8e6f8">09 滿月 (180°)</text>' +
+          '<text x="300" y="592" text-anchor="middle" font-size="11.5" font-weight="600" fill="#60a5fa">01 新月 (0°)</text>' +
+          '<text x="588" y="304" text-anchor="end" font-size="11" font-weight="600" fill="#8b9bb4">' + rightLabel + '</text>' +
+          '<text x="12" y="304" text-anchor="start" font-size="11" font-weight="600" fill="#8b9bb4">' + leftLabel + '</text>';
+
+        // 中央大尺寸資訊文字
+        var centerHtml =
+          '<g pointer-events="none">' +
+            '<text x="300" y="256" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="' + currentStageMeta.color + '">' + currentPhase.idx + ' / 16 · ' + currentPhase.angle + '°</text>' +
+            '<text x="300" y="298" text-anchor="middle" font-size="30" font-weight="700" fill="#e6edf5">' + currentPhase.name + '</text>' +
+            '<text x="300" y="328" text-anchor="middle" font-size="13" fill="#8b9bb4">' + currentPhase.day + ' · ' + hemiBanner + '</text>' +
+            '<text x="300" y="362" text-anchor="middle" font-size="12" font-weight="600" fill="#7aa2f7">' + dirBanner + '</text>' +
+          '</g>';
+
+        ringSvg.innerHTML = defs + guideHtml + nodesHtml + centerHtml;
+
+        // 綁定點擊與鍵盤 Enter 選取事件
+        var items = ringSvg.querySelectorAll('.moon-item');
+        for (var j = 0; j < items.length; j++) {
+          (function (el) {
+            el.addEventListener('click', function () {
+              state.selected = Number(el.getAttribute('data-index'));
+              updateAll();
+            });
+            el.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                state.selected = Number(el.getAttribute('data-index'));
+                updateAll();
+              }
+            });
+          })(items[j]);
+        }
+      }
+
+      /**
+       * 同步更新所有 UI 狀態
+       */
+      function updateAll() {
+        var p = PHASES[state.selected];
+        var st = STAGE_META[p.stage];
+        var isNorth = state.hemisphere === 'north';
+
+        btnNorth.classList.toggle('is-active', isNorth);
+        btnSouth.classList.toggle('is-active', !isNorth);
+
+        dirSymbol.textContent = state.direction === 'ccw' ? '↺' : '↻';
+        dirText.textContent = state.direction === 'ccw' ? '逆時針 (CCW)' : '順時針 (CW)';
+
+        filterAll.classList.toggle('is-active', state.filterStage === null);
+        for (var k = 0; k < stageChips.length; k++) {
+          var chipStage = Number(stageChips[k].getAttribute('data-stage'));
+          stageChips[k].classList.toggle('is-active', state.filterStage === chipStage);
+        }
+
+        document.getElementById('detailStage').textContent = st.name;
+        document.getElementById('detailName').textContent = p.name;
+        document.getElementById('detailEn').textContent = st.en;
+        document.getElementById('detailIdx').textContent = p.idx;
+        document.getElementById('detailAngle').textContent = p.angle + '°';
+        document.getElementById('detailDay').textContent = p.day;
+        document.getElementById('detailFile').textContent = p.file;
+
+        document.getElementById('hemiTitle').textContent = isNorth ? '當前半球亮面說明（北半球）' : '當前半球亮面說明（南半球）';
+        document.getElementById('hemiCode').textContent = isNorth ? 'NORTHERN' : 'SOUTHERN';
+        document.getElementById('detailLight').textContent = isNorth ? p.north : p.south;
+        document.getElementById('detailCompare').textContent = isNorth
+          ? '對照南半球：' + p.south
+          : '對照北半球：' + p.north;
+
+        phaseSlider.value = String(state.selected + 1);
+        document.getElementById('sliderReadout').textContent = p.idx + ' / 16';
+
+        renderHeroMoon(p.angle);
+        renderRing();
+      }
+
+      // 事件綁定
+      btnNorth.addEventListener('click', function () {
+        state.hemisphere = 'north';
+        updateAll();
+      });
+
+      btnSouth.addEventListener('click', function () {
+        state.hemisphere = 'south';
+        updateAll();
+      });
+
+      btnDir.addEventListener('click', function () {
+        state.direction = state.direction === 'ccw' ? 'cw' : 'ccw';
+        updateAll();
+      });
+
+      filterAll.addEventListener('click', function () {
+        state.filterStage = null;
+        updateAll();
+      });
+
+      for (var c = 0; c < stageChips.length; c++) {
+        (function (chip) {
+          var sid = Number(chip.getAttribute('data-stage'));
+          chip.addEventListener('click', function () {
+            state.filterStage = state.filterStage === sid ? null : sid;
+            updateAll();
+          });
+          chip.addEventListener('mouseenter', function () {
+            state.hoverStage = sid;
+            renderRing();
+          });
+          chip.addEventListener('mouseleave', function () {
+            state.hoverStage = null;
+            renderRing();
+          });
+        })(stageChips[c]);
+      }
+
+      phaseSlider.addEventListener('input', function () {
+        state.selected = Number(phaseSlider.value) - 1;
+        updateAll();
+      });
+
+      btnPrev.addEventListener('click', function () {
+        state.selected = (state.selected - 1 + 16) % 16;
+        updateAll();
+      });
+
+      btnNext.addEventListener('click', function () {
+        state.selected = (state.selected + 1) % 16;
+        updateAll();
+      });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') {
+          state.selected = (state.selected - 1 + 16) % 16;
+          updateAll();
+        } else if (e.key === 'ArrowRight') {
+          state.selected = (state.selected + 1) % 16;
+          updateAll();
+        }
+      });
+
+      // 初始化
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
